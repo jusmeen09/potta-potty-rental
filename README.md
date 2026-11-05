@@ -69,6 +69,7 @@ The 48 state pages are programmatic (Alaska and Hawaii do not currently have pla
 - **OSHA jurisdiction.** State Plan or federal jurisdiction is explained with links to official OSHA information. Check the source before changing a jurisdiction claim.
 - **Seasonal profile.** Six profiles (deep-freeze, cold-winter, humid-south, storm-coast, arid-heat, island-remote) provide weather and placement planning context.
 - **Metro planning.** Five named markets per state. These are planning examples, not verified vendor coverage or staffed offices.
+- **Metro areas from search data.** `metroAreas` lists the suburbs people actually search from, grouped by metro, for states where Search Console shows that demand (currently Kansas, Tennessee and Iowa). It renders a "Portable Toilet Rental in the … metro" section. Add a state only from its own query data, and keep the per-address coverage caveat.
 
 State pages still share a template. Add useful, verified local requirements and vendor information as they become available; do not invent local operations or publish more city pages by swapping names.
 

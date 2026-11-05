@@ -7690,7 +7690,7 @@ main .section-sm h2 + p {
   gap: clamp(28px, 4vw, 56px);
   margin-inline: auto;
   padding: clamp(48px, 7vw, 88px) var(--cat-gutter) 40px;
-  grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.9fr) repeat(4, minmax(0, 1fr));
 }
 
 .ftr-brand {
@@ -7709,10 +7709,11 @@ main .section-sm h2 + p {
   display: inline-block;
   color: #fff;
   font-family: var(--font-heading);
-  font-size: clamp(1.6rem, 2.6vw, 2.2rem);
+  font-size: clamp(1.45rem, 2.2vw, 2.2rem);
   font-weight: 800;
   letter-spacing: -0.03em;
   text-decoration: none;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
@@ -8497,6 +8498,10 @@ main .section-sm h2 + p {
 
 .cat-cities {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.cat-cities + .cat-subhead {
+  margin-top: 28px;
 }
 
 .cat-cities > li {

@@ -26,6 +26,27 @@ export const seasonProfiles = {
   'arid-heat': { states: ['Arizona','Nevada','New Mexico'], label: 'heat, sun exposure, and site-specific storm risk', body: 'Review safe placement, ventilation, and servicing during hot weather. Ask the vendor how storm runoff or flash-flood exposure at your exact site affects access; conditions differ across desert, urban, and higher-elevation locations.' },
 };
 
+// Suburbs and nearby towns people actually search from, taken from Search Console
+// queries (Aug–Nov 2026) and grouped by the metro area they belong to. This is
+// geography, not a coverage claim: the page still says coverage is confirmed per
+// address. Add a state only when its own query data justifies it.
+export const metroAreas = {
+  Kansas: [
+    { metro: 'Kansas City metro', places: ['Overland Park', 'Olathe', 'Lenexa', 'Shawnee', 'Leawood', 'Prairie Village', 'Gardner', 'Leavenworth'] },
+    { metro: 'Wichita area', places: ['Wichita', 'Derby'] },
+    { metro: 'Topeka area', places: ['Topeka'] },
+  ],
+  Tennessee: [
+    { metro: 'Nashville metro', places: ['Nashville', 'Antioch', 'La Vergne', 'Smyrna', 'Brentwood', 'Nolensville', 'Thompson’s Station', 'Columbia', 'Hendersonville', 'Gallatin', 'Goodlettsville', 'White House', 'Springfield'] },
+    { metro: 'Memphis metro', places: ['Memphis', 'Cordova'] },
+    { metro: 'Upper Cumberland', places: ['Cookeville'] },
+  ],
+  Iowa: [
+    { metro: 'Des Moines metro', places: ['Des Moines', 'West Des Moines', 'Ankeny', 'Urbandale', 'Waukee', 'Newton'] },
+    { metro: 'Cedar Valley', places: ['Cedar Falls'] },
+  ],
+};
+
 export const seasonFor = (name) => {
   if (name === 'California') return { label: 'different coastal, inland, desert, and mountain conditions', body: 'Do not use one weather assumption for the entire state. For coastal locations, consider wind and rain exposure; for inland or desert sites, plan around heat and shade; for mountain access, check snow and road conditions for the actual dates.', source: 'https://www.weather.gov/media/sgx/documents/The_Weather_Guide.pdf' };
 

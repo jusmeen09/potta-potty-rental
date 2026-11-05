@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { seasonFor, oshaFor } from './lib/state-data.mjs';
+import { seasonFor, oshaFor, metroAreas } from './lib/state-data.mjs';
 import { priceSummary, priceSources, pricesChecked } from './lib/price-data.mjs';
 import { pageHead, unitStrip, callSheet, callButton, sheetLink, ctaNote } from './lib/catalogue.mjs';
 import { phoneIcon } from './lib/site.mjs';
@@ -81,15 +81,34 @@ const serializeSchema = (value) => JSON.stringify(value).replaceAll('<', '\\u003
 
 const listSentence = (items) => `${items.slice(0, -1).join(', ')}, and ${items.at(-1)}`;
 
+// Search Console shows both head terms ("porta potty rental", "portable toilet
+// rental") reaching these pages, so the title carries both ahead of the brand
+// suffix that validate-site requires. Long state names drop the second term.
+const stateTitle = (state) => {
+  const lead = `Porta Potty Rental in ${state.name}: Portable Toilets`;
+  return `${lead.length <= 50 ? lead : `Porta Potty Rental in ${state.name}`} | Star Portable Restrooms`;
+};
+
 // Name the state's own metros so no two descriptions are a state-name swap.
-// Uses as many cities as fit in 160 characters, most populous first.
+// Uses as many cities as fit in 160 characters, most populous first, and ends on
+// the call, because a phone call is the conversion.
 const stateDescription = (state) => {
   const describe = (cities) => {
     const cityList = cities.length > 1 ? `${cities.slice(0, -1).join(', ')} & ${cities.at(-1)}` : cities[0];
-    return `Porta potty rental in ${state.name}: ${cityList}. Published prices from ${priceSummary.standardDay}/day, permit checks, and OSHA rules; vendors confirm quotes.`;
+    return `Rent porta potties, ADA units & restroom trailers in ${state.name}, incl. ${cityList}. Call ${phoneDisplay.replace('+1 ', '')} for a local vendor quote.`;
   };
   const candidates = [3, 2, 1].map((count) => describe(state.cities.slice(0, count)));
   return candidates.find((text) => text.length <= 160) ?? candidates.at(-1);
+};
+
+const metroSection = (state) => {
+  const metros = metroAreas[state.name];
+  if (!metros) return '';
+  const metroNames = metros.map(({ metro }) => metro);
+  const metroList = metroNames.length > 2 ? listSentence(metroNames) : metroNames.join(' and ');
+  return `
+  <section class="cat-section" id="metro-areas" aria-labelledby="metro-title"><div class="cat-wrap cat-split"><div><h2 id="metro-title">Portable Toilet Rental in the ${escapeHtml(metroList)}</h2><p>These are the ${escapeHtml(state.name)} communities people most often search from for portable toilet rental. Call with the delivery address, and the provider confirms whether that ZIP code is on a current route.</p></div><div>${metros.map(({ metro, places }) => `<h3 class="cat-subhead">${escapeHtml(metro)}</h3><ul class="cat-list cat-cities">${places.map((place) => `<li>${escapeHtml(place)}</li>`).join('')}</ul>`).join('')}<p class="cat-fine">Listing a community here does not mean a vendor serves every address in it. Coverage, inventory, and timing are confirmed per address.</p></div></div></section>
+`;
 };
 
 
@@ -146,7 +165,7 @@ const anchorVariants = {
 
 const statePage = (state) => {
   const variant = (key) => anchorVariants[key][states.indexOf(state) % anchorVariants[key].length];
-  const title = `Porta Potty Rental in ${state.name}: Prices & Permits | Star Portable Restrooms`;
+  const title = stateTitle(state);
   const description = stateDescription(state);
   const season = seasonFor(state.name);
   const osha = oshaFor(state.name);
@@ -197,13 +216,14 @@ ${header('/location/')}
   ${pageHead({
     crumbs: [['/', 'Home'], ['/location/', 'Locations'], ['', escapeHtml(state.name)]],
     title: `Porta Potty Rental in ${escapeHtml(state.name)}`,
-    lede: `Request information about portable toilet rental for an address in ${escapeHtml(state.name)}. Planning requests may involve ${escapeHtml(listSentence(state.cities))}; exact inventory, delivery, servicing, and pickup are confirmed by ZIP code.`,
+    lede: `Portable toilet, ADA unit, restroom trailer, and handwashing station rental for job sites, events, and long-term projects in ${escapeHtml(listSentence(state.cities))}. Call with your ZIP code and dates. Star passes the request to a local provider, who confirms price, delivery, servicing, and pickup.`,
     actions: `${callButton(`Call for ${escapeHtml(state.name)} availability`, 'state_head', `Toll-free ${phoneDisplay}`)}${sheetLink()}${ctaNote()}`,
     aside: `<div class="cat-label"><h2 class="cat-label__name">${escapeHtml(state.name)} at a glance</h2><dl class="cat-spec"><div><dt>Job sites</dt><dd>${osha.kind === 'state-plan' ? `${escapeHtml(osha.agency)} State Plan` : osha.kind === 'public-only' ? 'Federal OSHA (private sector)' : 'Federal OSHA'}</dd></div><div><dt>Region</dt><dd>${escapeHtml(state.region)}</dd></div><div><dt>Capital</dt><dd>${escapeHtml(state.capital)}</dd></div><div><dt>Season</dt><dd>${escapeHtml(season.label.charAt(0).toUpperCase() + season.label.slice(1))}</dd></div><div><dt>One day</dt><dd><strong>About ${priceSummary.standardDay.replace('–', ' to ')}</strong> per standard unit in published guides</dd></div></dl>${callButton(`Check ${escapeHtml(state.name)} availability`, 'state_plate', `Toll-free ${phoneDisplay}`)}<p class="cat-fine">This page does not represent a staffed office in ${escapeHtml(state.name)}. A vendor must confirm coverage and inventory for the exact address.</p></div>`,
   })}
 
   <section class="cat-section" aria-labelledby="ready-title"><div class="cat-wrap"><h2 id="ready-title">Have these ready when you call</h2><dl class="cat-facts"><div><dt>Delivery ZIP code</dt><dd>Confirms route availability.</dd></div><div><dt>Rental dates</dt><dd>Checks equipment scheduling.</dd></div><div><dt>Attendance or crew</dt><dd>Helps estimate quantity.</dd></div><div><dt>Site access</dt><dd>Plans placement and service.</dd></div></dl></div></section>
 
+${metroSection(state)}
   ${unitStrip({ heading: 'Choose equipment for the site', intro: `Match the unit type to your guests, crew, site conditions, comfort expectations, accessibility needs, utilities, and budget. Add what you need to your call sheet for ${escapeHtml(state.name)}.`, names: { standard: variant('standard'), ada: variant('ada'), trailer: variant('trailer'), handwash: variant('handwash') } })}
 
   <section class="cat-section cat-section--surface" aria-labelledby="planning-title"><div class="cat-wrap cat-split"><div><h2 id="planning-title">Planning for events and job sites in ${escapeHtml(state.name)}</h2></div><div><p>Portable restroom needs vary across ${escapeHtml(state.name)}. Projects in ${escapeHtml(state.cities.slice(0, 3).join(', '))}, and surrounding communities may need different quantities, delivery windows, and service schedules based on attendance, crew size, rental length, and site access.</p>
@@ -312,7 +332,7 @@ ${header('/location/')}
   })}
 
   <section class="cat-section state-directory-section" id="state-directory">
-    <div class="cat-wrap"><div class="state-directory-head"><div><h2>Find a Porta Potty Rental Location by State</h2><p>Each state page covers portable toilet options, common event and construction needs, delivery considerations, major markets, FAQs, and a direct call path.</p></div><label class="state-search"><span>Search states</span><input type="search" placeholder="Enter a state name" autocomplete="off" data-state-search /></label></div><p class="state-search-empty" data-state-empty hidden>No states match that search.</p><div class="state-region-groups">${groupedStates.map(({ region, states: regionStates }) => `<section class="state-region-group" data-state-region><div class="state-region-title"><h3>${region}</h3><small>${regionStates.length} states</small></div><div class="state-card-grid">${regionStates.map((state) => `<a class="state-link-card" href="/location/${state.slug}/" data-state-card data-state-name="${state.name.toLowerCase()}"><span>${state.code}</span><div><strong>${escapeHtml(state.name)}</strong><small>Porta potty rental</small></div></a>`).join('')}</div></section>`).join('')}</div></div>
+    <div class="cat-wrap"><div class="state-directory-head"><div><h2>Find a Porta Potty Rental Location by State</h2><p>Each state page covers portable toilet options, common event and construction needs, delivery considerations, major markets, FAQs, and a direct call path.</p><p>Popular areas: <a href="/location/kansas/">porta potty rental in Kansas</a>, <a href="/location/tennessee/">portable toilet rental in Tennessee</a>, and <a href="/location/iowa/">porta potty rental in Iowa</a>.</p></div><label class="state-search"><span>Search states</span><input type="search" placeholder="Enter a state name" autocomplete="off" data-state-search /></label></div><p class="state-search-empty" data-state-empty hidden>No states match that search.</p><div class="state-region-groups">${groupedStates.map(({ region, states: regionStates }) => `<section class="state-region-group" data-state-region><div class="state-region-title"><h3>${region}</h3><small>${regionStates.length} states</small></div><div class="state-card-grid">${regionStates.map((state) => `<a class="state-link-card" href="/location/${state.slug}/" data-state-card data-state-name="${state.name.toLowerCase()}"><span>${state.code}</span><div><strong>${escapeHtml(state.name)}</strong><small>Porta potty rental</small></div></a>`).join('')}</div></section>`).join('')}</div></div>
   </section>
 
   <section class="cat-section cat-section--surface"><div class="cat-wrap cat-split"><div><h2>Portable Toilet Rental Help for Events and Job Sites</h2><p>Customers searching for a “porta potty rental near me” usually need fast answers about nearby inventory, delivery timing, rental cost, unit quantity, and servicing. State pages help organize that information, but the exact address is what determines real availability.</p><p>Rental options may include standard portable toilets, accessible portable restrooms, restroom trailers, and handwashing stations for construction, festivals, weddings, commercial sites, private gatherings, and temporary facilities.</p></div><ul class="cat-list cat-list--one"><li><h3>Event rentals</h3><p>Plan around attendance, duration, food and alcohol service, accessibility, and venue access.</p></li><li><h3>Construction rentals</h3><p>Coordinate job-site placement, recurring cleaning, pumping, restocking, and pickup.</p></li><li><h3>Trailer rentals</h3><p>Review power, water, level ground, truck access, guest expectations, and utilities.</p></li></ul></div></section>
