@@ -75,9 +75,8 @@ for (const file of htmlFiles) {
     const path = src?.startsWith('/') ? src : '/' + src;
     const variants = manifest[sourceFor.get(path) || path];
     if (!variants) return tag;
-    const backgroundHero = file.includes('/location/');
-    if (backgroundHero) return tag.replace(/\s(?:href|imagesrcset|imagesizes)="[^"]*"/g, '').replace(/\s*\/?>$/, ` href="${variants.at(-2)?.src || variants[0].src}" imagesrcset="${variants.at(-2)?.src || variants[0].src} 1x, ${variants.at(-1).src} 2x" />`);
-    const hero = html.match(/<figure class="post-figure">[\s\S]*?(<img\b[^>]*>)/)?.[1];
+    // The preload must use the same sizes as the hero <img>, or the browser fetches two files.
+    const hero = html.match(/<img\b[^>]*class="home-hero__(?:photo|picture)"[^>]*>/)?.[0] || html.match(/<figure class="post-figure">[\s\S]*?(<img\b[^>]*>)/)?.[1];
     const imageSizes = hero?.match(/\bsizes="([^"]+)"/)?.[1] || '(max-width: 1240px) calc(100vw - 32px), 1240px';
     return tag.replace(/\s(?:href|imagesrcset|imagesizes)="[^"]*"/g, '').replace(/\s*\/?>$/, ` href="${variants.at(-1).src}" imagesrcset="${variants.map(v => `${v.src} ${v.width}w`).join(', ')}" imagesizes="${imageSizes}" />`);
   });

@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { siteUrl, phoneDisplay, phoneHref, organization, website, icons, clarity, header, footer, escapeLd } from './lib/site.mjs';
-import { unitBySlug, units, pageHead, unitFigure, unitLabel, unitStrip, callSheet, callButton, sheetLink, ctaNote } from './lib/catalogue.mjs';
+import { siteUrl, phoneDisplay, organization, website, header, footer, escapeLd } from './lib/site.mjs';
+import { unitCards, unitCardList, callLink, bands, headAssets, heroSection, finalSection, table, faqList } from './lib/home-layout.mjs';
 
 import { serviceGuidance } from './lib/rental-guidance.mjs';
 import { posts } from './lib/blog-posts.mjs';
@@ -109,9 +109,27 @@ const services = [
   },
 ];
 
+// Final-band headings, kept with the service data's own wording.
+const finalHeadings = {
+  'standard-porta-potty-rental': 'Need standard porta potties?',
+  'ada-portable-toilet-rental': 'Need an ADA portable toilet?',
+  'restroom-trailer-rental': 'Pricing a restroom trailer?',
+  'portable-handwashing-station-rental': 'Need handwashing stations?',
+};
+
+// The hero shows the unit itself. The ADA photo does not show an accessible unit, so it uses the plan drawing.
+const heroFigure = (service, card) => card.drawing
+  ? `<figure class="home-hero__figure home-hero__figure--plan" role="img" aria-label="Plan drawing of an accessible portable toilet: a wide cabin with a ground-level doorway, grab bars and a 60-inch turning circle">${card.drawing}</figure>`
+  : `<figure class="home-hero__figure"><img class="home-hero__picture" src="${service.image}" sizes="(max-width: 860px) calc(100vw - 32px), 520px" alt="${service.alt}" fetchpriority="high" /></figure>`;
+
+const guideLinks = (slugs) => `<ul class="home-guides">${slugs.map((slug) => { const post = posts.find((p) => p.slug === slug); return `<li><a href="/blog/${slug}/"><span>${post.category}</span>${post.title}</a></li>`; }).join('')}</ul>`;
+
+const steps = (placement) => `<section class="home-section" aria-labelledby="steps-title"><div class="home-wrap"><div class="home-head home-head--center"><h2 id="steps-title">From availability check to final pickup</h2><p>Share the request with Star, then confirm the equipment, written quote, and service arrangements with the selected provider.</p></div><ol class="home-steps"><li><h3>Share the site details</h3><p>Provide the ZIP code, dates, expected usage, surface, gate, and truck-access information.</p></li><li><h3>Confirm equipment and service</h3><p>Review availability, quantity, delivery timing, servicing frequency, and project-specific pricing.</p></li><li><h3>Coordinate delivery and pickup</h3><p>Keep the placement area accessible and notify the team if site conditions or timing change.</p></li></ol><p class="home-steps__cta">${callLink(`Call ${phoneDisplay}`, placement)}</p></div></section>`;
+
 const renderPage = (service) => {
   const canonical = `${siteUrl}/service/${service.slug}/`;
-  const unit = unitBySlug(service.slug);
+  const card = unitCards.find((unit) => unit.slug === service.slug);
+  const guidance = serviceGuidance[service.slug];
   const schema = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -128,54 +146,40 @@ const renderPage = (service) => {
     ],
   };
 
+  const sections = [
+    `<section class="home-section" id="details" aria-labelledby="details-title"><div class="home-wrap home-split home-split--top"><div class="home-split__copy"><h2 id="details-title">When ${service.shortName} makes sense</h2><p>${service.ideal}</p><p>Star helps you make a rental inquiry to a local provider. The provider confirms the model, inventory, delivery, servicing, and final quote for your address.</p><p class="home-unit__price">${card.price} in published guides</p></div><div class="home-panel"><h3>Features to confirm</h3><ul class="home-checks">${service.features.map((item) => `<li>${item}</li>`).join('')}</ul><p class="home-fine">Representative equipment only. Exact models, features, and inventory are confirmed by the vendor.</p></div></div></section>`,
+    `<section class="home-section" aria-labelledby="uses-title"><div class="home-wrap"><div class="home-head"><h2 id="uses-title">Rental support for sites, events, and temporary facilities</h2><p>Choose equipment around the people using it, the length of the rental, site conditions, and the service access available.</p></div><ul class="home-cards">${service.uses.map((item, index) => `<li><h3>${item}</h3><p>${guidance.uses[index]}</p></li>`).join('')}</ul></div></section>`,
+    service.price ? `<section class="home-section" id="cost" aria-labelledby="cost-title"><div class="home-wrap home-split home-split--top"><div class="home-split__copy"><h2 id="cost-title">${service.price.heading}</h2>${service.price.intro.map((p) => `<p>${p}</p>`).join('')}</div><div>${table(service.price.table)}<p class="home-fine">Sources, checked ${pricesChecked}: ${service.price.sources.map(([label, href]) => `<a href="${href}" target="_blank" rel="noopener">${label}</a>`).join(' · ')}. Your vendor confirms the actual price.</p></div></div></section>` : '',
+    `<section class="home-section" aria-labelledby="before-title"><div class="home-wrap home-split"><figure class="home-split__photo"><img src="/assets/homepage/delivery-setup.webp" sizes="(max-width: 860px) calc(100vw - 32px), 560px" alt="Two workers unloading a portable toilet from a flatbed trailer onto grass" loading="lazy" /></figure><div class="home-split__copy"><h2 id="before-title">Before delivery</h2><p>Four things to settle with the provider before the truck is booked.</p><ul class="home-checks">${service.planning.map((item, index) => `<li><strong>${item}.</strong> ${guidance.planning[index]}.</li>`).join('')}</ul></div></div></section>`,
+    `<section class="home-section" aria-labelledby="specs-title"><div class="home-wrap"><div class="home-head"><h2 id="specs-title">Compare specifications and quote inclusions</h2><p>Request the specification sheet and written terms for the actual equipment proposed. Star does not own equipment or set vendor rental rates.</p></div>${table({ caption: `Questions for your ${service.shortName} provider`, head: ['Detail', 'What to confirm'], rows: guidance.rows }, { prose: true })}</div></section>`,
+    steps('service_steps'),
+    `<section class="home-section" aria-labelledby="guides-title"><div class="home-wrap"><div class="home-head"><h2 id="guides-title">Useful guides before requesting a quote</h2><p>Plan the count, the budget and the site before you call.</p></div>${guideLinks(guidance.guides)}</div></section>`,
+    `<section class="home-section" id="faq" aria-labelledby="faq-title"><div class="home-wrap home-faq"><div class="home-head"><h2 id="faq-title">${service.name} FAQs</h2><p>Clear answers for planning quantities, placement, service, delivery, and pricing.</p></div>${faqList(service.faqs)}</div></section>`,
+    `<section class="home-section" id="units" aria-labelledby="units-title"><div class="home-wrap"><div class="home-head"><h2 id="units-title">Related portable sanitation rentals</h2><p>Build a complete setup with the unit types, accessibility, comfort, and hygiene support your site needs.</p></div>${unitCardList({}, { exclude: service.slug })}</div></section>`,
+  ];
+
   return `<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="${service.description}" />
-  <meta name="robots" content="index, follow, max-image-preview:large" />
-  <link rel="canonical" href="${canonical}" />
-  <meta property="og:type" content="website" /><meta property="og:site_name" content="Star Portable Restrooms" /><meta property="og:title" content="${service.title}" /><meta property="og:description" content="${service.description}" /><meta property="og:url" content="${canonical}" /><meta property="og:image" content="${siteUrl}${service.image}" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <title>${service.title}</title>
-  ${icons}
-  ${unit.image ? `<link rel="preload" as="image" href="${unit.image.src}" imagesrcset="${unit.image.srcset}" imagesizes="${unit.wide ? '(max-width: 860px) 90vw, 40vw' : '(max-width: 860px) 52vw, 22vw'}" fetchpriority="high" />` : ''}
-  <link rel="stylesheet" href="/styles.css" />
-  ${clarity}
+  ${headAssets(service.title, service.description, canonical, { image: service.image, preload: card.drawing ? null : service.image })}
   <script type="application/ld+json">${escapeLd(schema)}</script>
 </head>
 <body class="service-page" data-service="${service.slug}">
 ${header('/service/')}
-<main id="main" class="catalogue cat-page">
-  ${pageHead({
-    crumbs: [['/', 'Home'], ['/service/', 'Rental services'], ['', service.shortName]],
+<main id="main" class="home home--service">
+  ${heroSection({
+    crumbItems: [['/', 'Home'], ['/service/', 'Rental services'], ['', service.shortName]],
+    pill: `${service.kicker} &middot; Toll-free rental desk`,
     title: service.name,
     lede: service.lead,
-    actions: `${callButton(`Call for ${service.shortName.toLowerCase()} prices`, 'service_head', `Toll-free ${phoneDisplay}`)}${sheetLink()}${ctaNote()}`,
-    aside: `${unitFigure(unit, unit.wide ? '(max-width: 860px) 90vw, 40vw' : '(max-width: 860px) 52vw, 22vw', true)}${unitLabel(unit, { level: 'h2', link: false })}`,
-    extraClass: `cat-head--object${unit.wide ? ' is-wide' : ''}`,
+    call: callLink(`Call for ${service.shortName.toLowerCase().replace('ada ', 'ADA ')} prices`, 'service_head'),
+    ghost: ['#details', 'See features and prices'],
+    figure: heroFigure(service, card),
   })}
 
-  <section class="cat-section" aria-labelledby="before-title"><div class="cat-wrap"><h2 id="before-title">Before delivery</h2><dl class="cat-facts">${service.planning.map((item, index) => `<div><dt>${item}</dt><dd>${serviceGuidance[service.slug].planning[index]}.</dd></div>`).join('')}</dl></div></section>
+  ${bands(sections)}
 
-  <section class="cat-section cat-section--surface" id="details"><div class="cat-wrap cat-split"><div><h2>When ${service.shortName} makes sense</h2><p>${service.ideal}</p><p>Star helps you make a rental inquiry to a local provider. The provider confirms the model, inventory, delivery, servicing, and final quote for your address.</p></div><div><h3 class="cat-subhead">Features to confirm</h3><ul class="cat-list cat-list--one">${service.features.map((item) => `<li>${item}</li>`).join('')}</ul><p class="cat-fine">Representative equipment only. Exact models, features, and inventory are confirmed by the vendor.</p></div></div></section>
-
-  <section class="cat-section"><div class="cat-wrap"><h2>Rental support for sites, events, and temporary facilities</h2><p>Choose equipment around the people using it, the length of the rental, site conditions, and the service access available.</p><ul class="cat-list">${service.uses.map((item, index) => `<li><h3>${item}</h3><p>${serviceGuidance[service.slug].uses[index]}</p></li>`).join('')}</ul></div></section>
-
-  ${service.price ? `<section class="cat-section" id="cost"><div class="cat-wrap"><div class="section-heading"><h2>${service.price.heading}</h2>${service.price.intro.map((p) => `<p>${p}</p>`).join('')}</div><div class="post-table-wrap"><table class="post-table"><caption>${service.price.table.caption}</caption><thead><tr>${service.price.table.head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${service.price.table.rows.map((r) => `<tr>${r.map((c, i) => (i === 0 ? `<th scope="row">${c}</th>` : `<td>${c}</td>`)).join('')}</tr>`).join('')}</tbody></table></div><p class="service-price-sources">Sources, checked ${pricesChecked}: ${service.price.sources.map(([label, href]) => `<a href="${href}" target="_blank" rel="noopener">${label}</a>`).join(' · ')}. Your vendor confirms the actual price.</p></div></section>` : ''}
-
-  <section class="cat-section cat-section--surface"><div class="cat-wrap"><div class="section-heading"><h2>Compare specifications and quote inclusions</h2><p>Request the specification sheet and written terms for the actual equipment proposed. Star does not own equipment or set vendor rental rates.</p></div><div class="post-table-wrap"><table class="post-table"><caption>Questions for your ${service.shortName} provider</caption><thead><tr><th scope="col">Detail</th><th scope="col">What to confirm</th></tr></thead><tbody>${serviceGuidance[service.slug].rows.map(([label, answer]) => `<tr><th scope="row">${label}</th><td>${answer}</td></tr>`).join('')}</tbody></table></div></div></section>
-
-  <section class="cat-section"><div class="cat-wrap cat-split"><div><h2>Useful guides before requesting a quote</h2><p>Plan the count, the budget and the site before you call.</p></div><ul class="cat-links">${serviceGuidance[service.slug].guides.map(slug => { const post = posts.find(p => p.slug === slug); return `<li><a href="/blog/${slug}/"><span>${post.category}</span><strong>${post.title}</strong></a></li>`; }).join('')}</ul></div></section>
-
-  <section class="cat-section cat-section--surface"><div class="cat-wrap cat-split"><div><h2>From availability check to final pickup</h2><p>Share the request with Star, then confirm the equipment, written quote, and service arrangements with the selected provider.</p></div><ol class="cat-steps"><li><h3>Share the site details</h3><p>Provide the ZIP code, dates, expected usage, surface, gate, and truck-access information.</p></li><li><h3>Confirm equipment and service</h3><p>Review availability, quantity, delivery timing, servicing frequency, and project-specific pricing.</p></li><li><h3>Coordinate delivery and pickup</h3><p>Keep the placement area accessible and notify the team if site conditions or timing change.</p></li></ol></div></section>
-
-  <section class="cat-section" id="faq"><div class="cat-wrap cat-split"><div><h2>${service.name} FAQs</h2><p>Clear answers for planning quantities, placement, service, delivery, and pricing.</p></div><div class="faq-list">${service.faqs.map(([question, answer], index) => `<article class="faq-item${index === 0 ? ' open' : ''}" data-faq-item><button class="faq-question" type="button" aria-expanded="${index === 0}" data-faq-button>${question}<span class="faq-plus">+</span></button><div class="faq-answer"><div><p>${answer}</p></div></div></article>`).join('')}</div></div></section>
-
-  ${unitStrip({ heading: 'Related portable sanitation rentals', intro: 'Build a complete setup with the unit types, accessibility, comfort, and hygiene support your site needs.', exclude: service.slug })}
-
-  ${callSheet()}
+  ${finalSection(finalHeadings[service.slug], 'service_final')}
 </main>
 ${footer}
 <script type="module" src="/script.js"></script>
@@ -205,35 +209,28 @@ const renderHub = () => {
   return `<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="${description}" />
-  <meta name="robots" content="index, follow, max-image-preview:large" />
-  <link rel="canonical" href="${canonical}" />
-  <meta property="og:type" content="website" /><meta property="og:site_name" content="Star Portable Restrooms" /><meta property="og:title" content="${title}" /><meta property="og:description" content="${description}" /><meta property="og:url" content="${canonical}" /><meta property="og:image" content="${siteUrl}/assets/homepage/cover.webp" />
-  <meta name="twitter:card" content="summary_large_image" /><meta name="twitter:title" content="${title}" /><meta name="twitter:description" content="${description}" /><meta name="twitter:image" content="${siteUrl}/assets/homepage/cover.webp" />
-  <title>${title}</title>
-  ${icons}
-  <link rel="stylesheet" href="/styles.css" />
-  ${clarity}
+  ${headAssets(title, description, canonical)}
   <script type="application/ld+json">${escapeLd(schema)}</script>
 </head>
 <body class="service-hub-page">
 ${header('/service/')}
-<main id="main" class="catalogue cat-page">
-  ${pageHead({
-    crumbs: [['/', 'Home'], ['', 'Rental services']],
-    title: 'Portable restroom rental services',
+<main id="main" class="home home--service-hub">
+  ${heroSection({
+    crumbItems: [['/', 'Home'], ['', 'Rental services']],
+    pill: 'Four rental types &middot; Toll-free rental desk',
+    title: 'Portable Restroom Rental Services',
     lede: 'Four rental categories covering job sites, events, accessibility requirements, and hygiene support. Availability and pricing are confirmed by delivery ZIP code.',
-    actions: `${callButton('Call the rental desk', 'hub_head', `Toll-free ${phoneDisplay}`)}${sheetLink()}${ctaNote()}`,
-    extraClass: 'cat-head--text',
+    call: callLink('Call the rental desk', 'hub_head'),
+    ghost: ['#all-services', 'Compare rental options'],
   })}
 
-  <section class="cat-section" id="all-services" aria-labelledby="compare-title"><div class="cat-wrap"><h2 id="compare-title">Compare rental options</h2><p>Most sites use a mix. Pick per zone based on who uses the area, how long they are there, and what the site can support.</p><ul class="cat-hub">${units.map((unit) => `<li class="cat-hub__item${unit.wide ? ' is-wide' : ''}">${unitFigure(unit, '(max-width: 860px) 60vw, 22vw')}${unitLabel(unit, { level: 'h3' })}</li>`).join('')}</ul></div></section>
+  ${bands([
+    `<section class="home-section" id="all-services" aria-labelledby="compare-title"><div class="home-wrap"><div class="home-head"><h2 id="compare-title">Compare rental options</h2><p>Most sites use a mix. Pick per zone based on who uses the area, how long they are there, and what the site can support.</p></div>${unitCardList()}<p class="home-fine">Price ranges come from published national and regional guides, not Star rates. The vendor confirms the price for your address.</p></div></section>`,
+    steps('hub_steps'),
+    `<section class="home-section" aria-labelledby="guides-title"><div class="home-wrap"><div class="home-head"><h2 id="guides-title">Guides that help you size a rental</h2><p>Work out unit counts, budget, and placement before booking.</p></div><ul class="home-guides"><li><a href="/blog/porta-potty-ratio-guide/"><span>Planning</span>How many units do you need?</a></li><li><a href="/blog/portable-toilet-rental-checklist/"><span>Planning</span>Rental planning checklist</a></li><li><a href="/location/"><span>Coverage</span>Rental availability by state</a></li></ul></div></section>`,
+  ])}
 
-  <section class="cat-section cat-section--surface"><div class="cat-wrap cat-split"><div><h2>Guides that help you size a rental</h2><p>Work out unit counts, budget, and placement before booking.</p></div><ul class="cat-links"><li><a href="/blog/porta-potty-ratio-guide/"><span>Planning</span><strong>How many units do you need?</strong></a></li><li><a href="/blog/portable-toilet-rental-checklist/"><span>Planning</span><strong>Rental planning checklist</strong></a></li><li><a href="/location/"><span>Coverage</span><strong>Rental availability by state</strong></a></li></ul></div></section>
-
-  ${callSheet()}
+  ${finalSection('Not sure which unit you need?', 'hub_final')}
 </main>
 ${footer}
 <script type="module" src="/script.js"></script>
