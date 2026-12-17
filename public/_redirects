@@ -9,3 +9,8 @@
 # so redirect rather than 404 to preserve whatever equity they had.
 /location/alaska/   /location/   301
 /location/hawaii/   /location/   301
+
+# The repository root is what gets served, so internal notes would be readable
+# at their filenames. Send them to a path that does not exist (a real 404).
+/README.md      /not-found   302
+/SEO-FIXES.md   /not-found   302
